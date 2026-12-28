@@ -1,0 +1,24 @@
+{
+  "name": "L.A. Studio SaxTune",
+  "short_name": "SaxTune",
+  "description": "Afinador cromatico profesional para saxofon soprano, alto, tenor y baritono. L.A. Studio.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07070f",
+  "theme_color": "#0a0a18",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
