@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SaxTune - Afinador Cromatico</title>
+<meta name="theme-color" content="#0a0a0f">
+<meta name="description" content="Afinador cromatico para saxofon soprano, alto, tenor y baritono de L.A. Studio">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0f;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:18px 16px 28px}
+.top{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:900;letter-spacing:.12em;font-size:15px}
+.brand span{color:#f5c518}
+.badge{font-size:11px;border:1px solid #333;padding:5px 9px;border-radius:999px;color:#bbb}
+h1{margin:22px 0 4px;font-size:34px;text-align:center}
+.sub{color:#9aa0aa;font-size:14px;text-align:center;margin-bottom:18px}
+.saxes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:480px}
+.sax{border:1px solid #2a2a35;background:#14141c;padding:10px 4px;border-radius:14px;text-align:center;cursor:pointer;font-size:12px;color:#ccc}
+.sax.active{border-color:#f5c518;color:#fff;background:#221f10;box-shadow:0 0 0 1px #f5c518 inset}
+.sax b{display:block;font-size:14px;margin-bottom:2px}
+.card{width:100%;max-width:480px;margin-top:18px;background:linear-gradient(180deg,#17171f,#101016);border:1px solid #26262f;border-radius:24px;padding:22px 18px;text-align:center}
+.note{font-size:86px;font-weight:900;line-height:1}
+.oct{font-size:22px;color:#888}
+.hz{font-size:22px;margin-top:6px;color:#f5c518;font-weight:700}
+.cents{font-size:14px;color:#9aa0aa;margin-top:4px}
+.meter{height:10px;background:#22222b;border-radius:999px;margin:22px 6px 6px;position:relative;overflow:hidden}
+.fill{height:100%;width:50%;background:#f5c518;border-radius:999px;transition:width .08s}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:#777;padding:0 4px}
+.status{margin-top:14px;font-size:14px;color:#bbb;min-height:20px}
+button.main{margin-top:18px;width:100%;max-width:480px;background:#f5c518;color:#111;border:0;padding:16px;border-radius:16px;font-size:17px;font-weight:800;cursor:pointer}
+button.main.off{background:#23232c;color:#eee}
+.trans{margin-top:14px;font-size:13px;color:#888;text-align:center;line-height:1.6}
+.foot{margin-top:18px;font-size:12px;color:#555}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand">L.A. <span>STUDIO</span></div><div class="badge">SAXTUNE v2</div></div>
+<h1>Afinador Cromático</h1><p class="sub">Soprano • Alto • Tenor • Barítono</p>
+<div class="saxes" id="saxes">
+<button class="sax" data-t="-2" data-name="Soprano"><b>Soprano</b>Bb · -2</button>
+<button class="sax active" data-t="-9" data-name="Alto"><b>Alto</b>Eb · -9</button>
+<button class="sax" data-t="-14" data-name="Tenor"><b>Tenor</b>Bb · -14</button>
+<button class="sax" data-t="-21" data-name="Barítono"><b>Barítono</b>Eb · -21</button>
+</div>
+<div class="card">
+<div><span class="note" id="note">—</span><span class="oct" id="oct"></span></div>
+<div class="hz" id="hz">0.0 Hz</div>
+<div class="cents" id="cents">Toca INICIAR y toca una nota</div>
+<div class="meter"><div class="fill" id="fill"></div></div>
+<div class="scale"><span>-50 cents</span><span>En tono</span><span>+50 cents</span></div>
+<div class="status" id="status">Micrófono apagado</div>
+</div>
+<button class="main" id="btn">🎤 INICIAR AFINADOR</button>
+<div class="trans" id="trans">Sax Alto seleccionado.<br>La nota que ves es la nota concertada. Tu sax suena una sexta mayor abajo.</div>
+<div class="foot">L.A. Studio • Hecho para saxofonistas</div>
+<script>
+let ctx=null, analyser=null, stream=null, raf=null, running=false, transpose=-9, saxName='Alto';
+const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteEl=document.getElementById('note'), octEl=document.getElementById('oct'), hzEl=document.getElementById('hz'), centsEl=document.getElementById('cents'), fillEl=document.getElementById('fill'), statusEl=document.getElementById('status'), btn=document.getElementById('btn'), transEl=document.getElementById('trans');
+document.querySelectorAll('.sax').forEach(b=>{b.onclick=()=>{document.querySelectorAll('.sax').forEach(x=>x.classList.remove('active'));b.classList.add('active');transpose=parseInt(b.dataset.t);saxName=b.dataset.name;transEl.innerHTML=saxName+' seleccionado.<br>Transposición: '+transpose+' semitonos.';}});
+function autoCorrelate(buf,sr){let SIZE=buf.length;let rms=0;for(let i=0;i<SIZE;i++){let v=buf[i];rms+=v*v;}rms=Math.sqrt(rms/SIZE);if(rms<0.01)return -1;let r1=0,r2=SIZE-1;const th=0.2;for(let i=0;i<SIZE/2;i++)if(Math.abs(buf[i])<th){r1=i;break;}for(let i=1;i<SIZE/2;i++)if(Math.abs(buf[SIZE-i])<th){r2=SIZE-i;break;}let buf2=buf.slice(r1,r2);SIZE=buf2.length;let c=new Array(SIZE).fill(0);for(let i=0;i<SIZE;i++)for(let j=0;j<SIZE-i;j++)c[i]+=buf2[j]*buf2[j+i];let d=0;while(c[d]>c[d+1])d++;let maxv=-1,maxp=-1;for(let i=d;i<SIZE;i++)if(c[i]>maxv){maxv=c[i];maxp=i;}let T0=maxp;let x1=c[T0-1],x2=c[T0],x3=c[T0+1];let a=(x1+x3-2*x2)/2,b=(x3-x1)/2;if(a)T0=T0-b/(2*a);return sr/T0;}
+function loop(){if(!running)return;let buf=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(buf);let f=autoCorrelate(buf,ctx.sampleRate);if(f!==-1&&f>50&&f<1200){let concert=69+12*Math.log2(f/440);let written=concert-transpose;let n=Math.round(written);let cents=Math.round((written-n)*100);let name=names[((n%12)+12)%12];let octave=Math.floor(n/12)-1;noteEl.textContent=name;octEl.textContent=octave;hzEl.textContent=f.toFixed(1)+' Hz';let label=cents===0?'¡EN TONO!':(cents>0?cents+' cents arriba':Math.abs(cents)+' cents abajo');centsEl.textContent=label+' • Nota escrita: '+name+octave;centsEl.style.color=Math.abs(cents)<=5?'#4ade80':(Math.abs(cents)<=20?'#f5c518':'#ff6b6b');fillEl.style.width=Math.max(2,Math.min(98,50+cents))+'%';fillEl.style.background=Math.abs(cents)<=5?'#4ade80':'#f5c518';}raf=requestAnimationFrame(loop);}
+btn.onclick=async()=>{if(running){running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();btn.textContent='🎤 INICIAR AFINADOR';btn.classList.remove('off');statusEl.textContent='Micrófono apagado';return;}try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});ctx=new (window.AudioContext||window.webkitAudioContext)();let src=ctx.createMediaStreamSource(stream);analyser=ctx.createAnalyser();analyser.fftSize=2048;src.connect(analyser);running=true;btn.textContent='⏹ DETENER';btn.classList.add('off');statusEl.textContent='Escuchando... toca una nota sostenida';loop();}catch(e){statusEl.textContent='No se pudo abrir el micrófono. Permite el permiso en el navegador.';}};
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+</script>
+</body>
+</html>
